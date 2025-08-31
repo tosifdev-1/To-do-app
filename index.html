@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Responsive Stopwatch</title>
+  <style>
+    :root{
+      --bg: #fdfdfd;
+      --panel: #ffffff;
+      --text: #1c1f33;
+      --muted: #6a7185;
+      --accent: #4f46e5;
+      --accent-2: #14b8a6;
+      --danger: #ef4444;
+      --ring: rgba(79,70,229,0.4);
+      --shadow: 0 8px 30px rgba(0,0,0,.08);
+      --radius: 20px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(135deg, #fdfdfd 0%, #f3f4f6 100%);
+      color:var(--text); display:grid; place-items:center; padding:24px;
+    }
+
+    .app{width:min(100%, 900px);}    
+    .card{
+      background:var(--panel);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding: clamp(16px, 2vw + 8px, 28px);
+      border: 1px solid #e5e7eb;
+      transition: transform .3s ease, box-shadow .3s ease;
+    }
+    .card:hover{
+      transform: translateY(-3px);
+      box-shadow:0 12px 40px rgba(0,0,0,.12);
+    }
+
+    .header{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px}
+    .title{font-size:clamp(20px, 1.3rem + 0.8vw, 30px); font-weight:700; letter-spacing:.3px; color:var(--accent)}
+    .hint{color:var(--muted); font-size: clamp(12px, .6rem + .25vw, 14px)}
+
+    .screen{
+      display:grid; grid-template-columns: 1fr; align-items:center; justify-items:center; gap:12px;
+      padding: clamp(10px, 1.5vw, 18px) 0 0; margin-bottom: 14px;
+    }
+    .time{
+      font-variant-numeric: tabular-nums; line-height:1; letter-spacing: .5px; text-align:center;
+      font-weight: 800; text-shadow: 0 2px 14px rgba(79,70,229,.2);
+      font-size: clamp(40px, 8vw, 100px);
+      color: var(--accent);
+    }
+    .subtime{font-variant-numeric: tabular-nums; color:var(--muted); font-size: clamp(14px, 2.2vw, 20px)}
+
+    .controls{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-top: 10px}
+    .btn{
+      appearance:none; border:none; border-radius: 999px; padding: 12px 22px; font-weight:600;
+      background: linear-gradient(135deg, var(--accent) 0%, #6366f1 100%);
+      color:white; cursor:pointer; transition: transform .15s ease, box-shadow .25s ease;
+      box-shadow: 0 6px 18px rgba(79,70,229,.35); outline:none; position:relative;
+    }
+    .btn:hover{transform: translateY(-2px); box-shadow:0 8px 22px rgba(79,70,229,.45)}
+    .btn:active{transform:translateY(1px)}
+    .btn:focus-visible{box-shadow:0 0 0 3px var(--ring), 0 6px 18px rgba(79,70,229,.35)}
+
+    .btn.secondary{background: linear-gradient(135deg, var(--accent-2) 0%, #2dd4bf 100%); box-shadow:0 6px 18px rgba(20,184,166,.28)}
+    .btn.ghost{background:#f9fafb; color:var(--text); border:1px solid #e5e7eb}
+    .btn.danger{background: linear-gradient(135deg, var(--danger) 0%, #f87171 100%); box-shadow:0 6px 18px rgba(239,68,68,.28)}
+
+    .grid{display:grid; gap:16px; grid-template-columns: 1fr; margin-top: 18px}
+    @media (min-width: 720px){ .grid{grid-template-columns: 1.2fr .8fr} }
+
+    .laps{background: #f9fafb; border-radius: 14px; border:1px solid #e5e7eb; padding:12px; max-height: 42vh; overflow:auto}
+    .lap-row{display:grid; grid-template-columns: auto 1fr auto; gap:10px; align-items:center; padding: 8px 10px; border-radius:10px}
+    .lap-row:nth-child(odd){background: #f3f4f6}
+    .lap-id{font-weight:600; width:2.6em; text-align:right; color:var(--muted)}
+    .lap-bar{height:8px; background: linear-gradient(90deg, #6366f1, #2dd4bf); border-radius: 999px; opacity:.9}
+    .lap-time{font-variant-numeric:tabular-nums; font-weight:700; color:#111827}
+
+    .stats{display:grid; grid-template-columns: repeat(3, 1fr); gap:12px}
+    .stat{background: #f9fafb; border:1px solid #e5e7eb; border-radius:12px; padding:12px; text-align:center; transition: background .3s ease}
+    .stat:hover{background:#eef2ff}
+    .stat .label{color:var(--muted); font-size:12px}
+    .stat .value{font-variant-numeric:tabular-nums; font-weight:800; font-size: clamp(15px, 1.2vw + 10px, 24px); color:var(--accent)}
+
+    .footer{color:var(--muted); font-size:12px; text-align:center; margin-top:14px}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card" role="region" aria-labelledby="app-title">
+      <div class="header">
+        <div class="title" id="app-title">⏱️ Stopwatch</div>
+        <div class="hint">Space: Start/Pause • L: Lap • R: Reset</div>
+      </div>
+
+      <div class="screen" aria-live="polite">
+        <div class="time" id="display">00:00.00</div>
+        <div class="subtime" id="subdisplay">00:00:00.000</div>
+        <div class="controls" role="group" aria-label="Stopwatch controls">
+          <button class="btn" id="startBtn" aria-pressed="false">Start</button>
+          <button class="btn secondary" id="lapBtn" disabled>Lap</button>
+          <button class="btn ghost" id="resetBtn" disabled>Reset</button>
+          <button class="btn danger" id="clearLapsBtn" disabled>Clear Laps</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section>
+          <h3 class="hint" style="margin:6px 4px 8px">Laps</h3>
+          <div class="laps" id="laps" aria-live="polite" aria-label="Lap times"></div>
+        </section>
+        <section>
+          <h3 class="hint" style="margin:6px 4px 8px">Stats</h3>
+          <div class="stats">
+            <div class="stat"><div class="label">Total Laps</div><div class="value" id="statCount">0</div></div>
+            <div class="stat"><div class="label">Fastest</div><div class="value" id="statFast">—</div></div>
+            <div class="stat"><div class="label">Slowest</div><div class="value" id="statSlow">—</div></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="footer">✨ Responsive • Modern • Accessible</div>
+    </section>
+  </main>
+
+  <script>
+    function formatClock(ms){
+      const totalMs = Math.max(0, Math.floor(ms));
+      const hours = Math.floor(totalMs / 3600000);
+      const minutes = Math.floor((totalMs % 3600000) / 60000);
+      const seconds = Math.floor((totalMs % 60000) / 1000);
+      const centis = Math.floor((totalMs % 1000) / 10);
+      return `${String(minutes + hours*60).padStart(2,'0')}:${String(seconds).padStart(2,'0')}.${String(centis).padStart(2,'0')}`;
+    }
+    function formatLong(ms){
+      const totalMs = Math.max(0, Math.floor(ms));
+      const hours = Math.floor(totalMs / 3600000);
+      const minutes = Math.floor((totalMs % 3600000) / 60000);
+      const seconds = Math.floor((totalMs % 60000) / 1000);
+      const millis = totalMs % 1000;
+      return `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}.${String(millis).padStart(3,'0')}`;
+    }
+
+    const display = document.getElementById('display');
+    const subdisplay = document.getElementById('subdisplay');
+    const startBtn = document.getElementById('startBtn');
+    const lapBtn = document.getElementById('lapBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const clearLapsBtn = document.getElementById('clearLapsBtn');
+    const lapsEl = document.getElementById('laps');
+    const statCount = document.getElementById('statCount');
+    const statFast = document.getElementById('statFast');
+    const statSlow = document.getElementById('statSlow');
+
+    let running = false;
+    let startTime = 0;
+    let elapsedBefore = 0;
+    let rafId = null;
+
+    let laps = [];
+    let lastLapMark = 0;
+
+    function tick(){
+      const now = performance.now();
+      const elapsed = now - startTime + elapsedBefore;
+      render(elapsed);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function render(elapsed){
+      display.textContent = formatClock(elapsed);
+      subdisplay.textContent = formatLong(elapsed);
+    }
+
+    function start(){
+      if (running) return;
+      running = true;
+      startTime = performance.now();
+      lastLapMark = elapsedBefore;
+      startBtn.textContent = 'Pause';
+      startBtn.setAttribute('aria-pressed','true');
+      lapBtn.disabled = false;
+      resetBtn.disabled = false;
+      clearLapsBtn.disabled = laps.length === 0;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function pause(){
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(rafId);
+      const now = performance.now();
+      elapsedBefore += now - startTime;
+      startBtn.textContent = 'Resume';
+      startBtn.setAttribute('aria-pressed','false');
+      lapBtn.disabled = true;
+    }
+
+    function reset(){
+      running = false;
+      cancelAnimationFrame(rafId);
+      startTime = 0; elapsedBefore = 0; lastLapMark = 0; render(0);
+      startBtn.textContent = 'Start';
+      startBtn.setAttribute('aria-pressed','false');
+      lapBtn.disabled = true; resetBtn.disabled = true;
+    }
+
+    function lap(){
+      const nowElapsed = running ? (performance.now() - startTime + elapsedBefore) : elapsedBefore;
+      const segment = nowElapsed - lastLapMark;
+      if (segment <= 0) return;
+      laps.unshift(segment);
+      lastLapMark = nowElapsed;
+      refreshLaps();
+      clearLapsBtn.disabled = false;
+    }
+
+    function clearLaps(){
+      laps = []; refreshLaps(); clearLapsBtn.disabled = true;
+    }
+
+    function refreshLaps(){
+      lapsEl.innerHTML = '';
+      if (laps.length === 0){
+        lapsEl.innerHTML = `<div class="hint" style="padding:8px 6px">No laps yet. Press <b>L</b> or tap <b>Lap</b>.</div>`;
+        statCount.textContent = '0';
+        statFast.textContent = '—';
+        statSlow.textContent = '—';
+        return;
+      }
+      const fastest = Math.min(...laps);
+      const slowest = Math.max(...laps);
+      const max = slowest;
+
+      laps.forEach((ms, idx) => {
+        const row = document.createElement('div');
+        row.className = 'lap-row';
+        const id = document.createElement('div'); id.className = 'lap-id'; id.textContent = `#${laps.length - idx}`;
+        const bar = document.createElement('div'); bar.className='lap-bar';
+        bar.style.width = `${(ms/max)*100}%`;
+        const time = document.createElement('div'); time.className = 'lap-time'; time.textContent = formatLong(ms);
+        row.append(id, bar, time); lapsEl.appendChild(row);
+      });
+
+      statCount.textContent = String(laps.length);
+      statFast.textContent = formatLong(fastest);
+      statSlow.textContent = formatLong(slowest);
+    }
+
+    startBtn.addEventListener('click', () => running ? pause() : start());
+    lapBtn.addEventListener('click', lap);
+    resetBtn.addEventListener('click', reset);
+    clearLapsBtn.addEventListener('click', clearLaps);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.key === ' '){ e.preventDefault(); running ? pause() : start(); }
+      else if (e.key.toLowerCase() === 'l'){ lap(); }
+      else if (e.key.toLowerCase() === 'r'){ reset(); }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && running){
+        const now = performance.now();
+        elapsedBefore += now - startTime;
+        startTime = performance.now();
+      }
+    });
+
+    refreshLaps();
+  </script>
+</body>
+</html>
